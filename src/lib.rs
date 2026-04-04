@@ -4,12 +4,12 @@
 mod text_slide;
 mod time_utils;
 
-use once_cell::sync::Lazy;
 use lume_slide::{
-    ABI_VERSION, DrawSource, DrawSpec, FilterMode, Limits, PipelineKind, SceneSpace,
-    ShaderSources, SlideSpec, StaticMesh, TextureDesc, TextureFormat, WrapMode,
+    ABI_VERSION, DrawSource, DrawSpec, FilterMode, Limits, PipelineKind, SceneSpace, ShaderSources,
+    SlideSpec, StaticMesh, TextureDesc, TextureFormat, WrapMode,
 };
-use text_slide::{TextAlign, TextBlock, Vertex, VIRTUAL_HEIGHT, VIRTUAL_WIDTH};
+use once_cell::sync::Lazy;
+use text_slide::{TextAlign, TextBlock, VIRTUAL_HEIGHT, VIRTUAL_WIDTH, Vertex};
 
 const WIRE_VERSION: u8 = 1;
 const MODE_STARFIELD: f32 = 0.0;
@@ -406,9 +406,8 @@ mod runtime_state {
             if next == self.display {
                 return false;
             }
-            self.overlay_bytes = super::text_slide::serialize_overlay(&super::build_overlay(
-                next.clone(),
-            ));
+            self.overlay_bytes =
+                super::text_slide::serialize_overlay(&super::build_overlay(next.clone()));
             self.display = next;
             true
         }
@@ -443,16 +442,20 @@ pub extern "C" fn vzglyd_abi_version() -> u32 {
 }
 
 #[cfg(target_arch = "wasm32")]
-#[unsafe(no_mangle)]
-pub extern "C" fn vzglyd_init() -> i32 {
+fn slide_init() -> i32 {
     drop(runtime_state::state());
     0
 }
 
 #[cfg(target_arch = "wasm32")]
-#[unsafe(no_mangle)]
-pub extern "C" fn vzglyd_update(_dt: f32) -> i32 {
+fn slide_update(_dt: f32) -> i32 {
     i32::from(runtime_state::state().refresh())
+}
+
+#[cfg(target_arch = "wasm32")]
+lume_slide::export_traced_entrypoints! {
+    init = slide_init,
+    update = slide_update,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -485,7 +488,8 @@ mod tests {
 
     #[test]
     fn overlay_keeps_original_dashboard_wording() {
-        let display = time_utils::display_for_epoch(time_utils::epoch_from_utc(2026, 4, 3, 7, 31, 0));
+        let display =
+            time_utils::display_for_epoch(time_utils::epoch_from_utc(2026, 4, 3, 7, 31, 0));
         assert_eq!(display.time, "18:31");
         assert_eq!(display.date, "Fri 03 Apr");
     }
